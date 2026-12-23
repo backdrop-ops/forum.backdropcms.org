@@ -345,7 +345,8 @@ function _spambot_user_spam_admin_form_submit_action(&$form, &$form_state, $acco
   // Block account.
   if (!empty($form_state['values']['block_user'])) {
     if ($account->status) {
-      user_save($account, array('status' => 0));
+      $account->status = 0;
+      user_save($account);
       backdrop_set_message(t('Account blocked.'));
     }
     else {

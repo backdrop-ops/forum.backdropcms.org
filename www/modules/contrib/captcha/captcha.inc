@@ -17,7 +17,8 @@
  *   - 'default' to use the default challenge type
  *   - NULL to remove the entry for the CAPTCHA type
  *   - something of the form 'image_captcha/Image'
- *   - an object with attributes $captcha_type->module and $captcha_type->captcha_type
+ *   - an object with attributes $captcha_type->module and
+ *     $captcha_type->captcha_type
  */
 function captcha_set_form_id_setting($form_id, $captcha_type) {
 
@@ -185,6 +186,7 @@ function _captcha_update_captcha_session($captcha_sid, $solution) {
     ->fields(array(
       'timestamp' => REQUEST_TIME,
       'solution' => $solution,
+      'status' => CAPTCHA_STATUS_UNSOLVED,
     ))
     ->execute();
 }
@@ -239,7 +241,8 @@ function _captcha_required_for_user($captcha_sid, $form_id) {
 
 
 /**
- * Get the CAPTCHA description as configured on the general CAPTCHA settings page.
+ * Get the CAPTCHA description as configured on the general CAPTCHA settings
+ * page.
  *
  * If the locale module is enabled, the description will be returned
  * for the current language the page is rendered for. This language
@@ -257,7 +260,8 @@ function _captcha_get_description($lang_code = NULL) {
   $lang_code = isset($lang_code) ? $lang_code : $language->langcode;
   // The hardcoded but localizable default.
   $default = t('This question is for testing whether or not you are a human visitor and to prevent automated spam submissions.', array(), array('langcode' => $lang_code));
-  // Look up the configured CAPTCHA description or fall back on the (localized) default.
+  // Look up the configured CAPTCHA description or fall back on the (localized)
+  // default.
   if (module_exists('locale')) {
     $description = config_get("captcha.settings", "description_$lang_code");
   }
@@ -362,9 +366,11 @@ function _captcha_get_captcha_placement($form_id, $form) {
     $placement_map = state_get('captcha_placement_map_cache');
     if ($placement_map === NULL) {
       // If second level cache missed: initialize the placement map
-      // and let other modules hook into this with the hook_captcha_placement_map hook.
-      // By default however, probably all Backdrop core forms are already correctly
-      // handled with the best effort guess based on the 'actions' element (see below).
+      // and let other modules hook into this with the
+      // hook_captcha_placement_map hook.
+      // By default however, probably all Backdrop core forms are already
+      // correctly handled with the best effort guess based on the 'actions'
+      // element (see below).
       $placement_map = module_invoke_all('captcha_placement_map');
     }
   }
@@ -373,9 +379,11 @@ function _captcha_get_captcha_placement($form_id, $form) {
   if (array_key_exists($form_id, $placement_map)) {
     $placement = $placement_map[$form_id];
   }
-  // If no placement info is available in placement map: make a best effort guess.
+  // If no placement info is available in placement map: make a best effort
+  // guess.
   else {
-    // If there is an "actions" button group, a good placement is just before that.
+    // If there is an "actions" button group, a good placement is just before
+    // that.
     if (isset($form['actions']) && isset($form['actions']['#type']) && $form['actions']['#type'] === 'actions') {
       $placement = array(
         'path' => array(),
@@ -441,7 +449,8 @@ function _captcha_search_buttons($form) {
 }
 
 /**
- * Helper function to insert a CAPTCHA element in a form before a given form element.
+ * Helper function to insert a CAPTCHA element in a form before a given form
+ * element.
  *
  * @param array $form
  *   the form to add the CAPTCHA element to.
@@ -449,14 +458,14 @@ function _captcha_search_buttons($form) {
  * @param array $placement
  *   information where the CAPTCHA element should be inserted.
  *   $placement should be an associative array with fields:
- *     - 'path': path (array of path items) of the container in the form where the
- *       CAPTCHA element should be inserted.
+ *     - 'path': path (array of path items) of the container in the form where
+ *       the CAPTCHA element should be inserted.
  *     - 'key': the key of the element before which the CAPTCHA element
- *       should be inserted. If the field 'key' is undefined or NULL, the CAPTCHA will
- *       just be appended in the container.
- *     - 'weight': if 'key' is not NULL: should be the weight of the element defined by 'key'.
- *       If 'key' is NULL and weight is not NULL: set the weight property of the CAPTCHA element
- *       to this value.
+ *       should be inserted. If the field 'key' is undefined or NULL, the
+ *       CAPTCHA will just be appended in the container.
+ *     - 'weight': if 'key' is not NULL: should be the weight of the element
+ *       defined by 'key'. If 'key' is NULL and weight is not NULL: set the
+ *       weight property of the CAPTCHA element to this value.
  *
  * @param array $captcha_element
  *   the CAPTCHA element to insert.
@@ -490,7 +499,8 @@ function _captcha_insert_captcha_element(&$form, $placement, $captcha_element) {
     }
     $form_stepper['captcha'] = $captcha_element;
   }
-  // If there is a target available: make sure the CAPTCHA element comes right before it.
+  // If there is a target available: make sure the CAPTCHA element comes right
+  // before it.
   else {
     // If target has a weight: set weight of CAPTCHA element a bit smaller
     // and just append the CAPTCHA: sorting will fix the ordering anyway.
@@ -499,10 +509,11 @@ function _captcha_insert_captcha_element(&$form, $placement, $captcha_element) {
       $form_stepper['captcha'] = $captcha_element;
     }
     else {
-      // If we can't play with weights: insert the CAPTCHA element at the right position.
+      // If we can't play with weights: insert the CAPTCHA element at the right
+      // position.
       // Because PHP lacks a function for this (array_splice() comes close,
-      // but it does not preserve the key of the inserted element), we do it by hand:
-      // chop of the end, append the CAPTCHA element and put the end back.
+      // but it does not preserve the key of the inserted element), we do it by
+      // hand: chop of the end, append the CAPTCHA element and put the end back.
       $offset = array_search($target_key, array_keys($form_stepper));
       $end = array_splice($form_stepper, $offset);
       $form_stepper['captcha'] = $captcha_element;
@@ -511,4 +522,27 @@ function _captcha_insert_captcha_element(&$form, $placement, $captcha_element) {
       }
     }
   }
+}
+
+/**
+ * Checks if the challenge was solved in a submission that failed validation.
+ *
+ * For "per form instance" persistence, the CAPTCHA must then show again.
+ *
+ * @param array $element
+ *   The CAPTCHA form element.
+ * @param int|string|null $captcha_persistence
+ *   The CAPTCHA persistence setting.
+ *
+ * @return bool
+ *   TRUE if the CAPTCHA session must show a new challenge, FALSE otherwise.
+ *
+ * @see https://www.drupal.org/project/captcha/issues/3635176
+ */
+function captcha_solved_in_failed_submission(array $element, $captcha_persistence): bool {
+  // A solution is set only if a challenge was generated in this request.
+  // Thus, a session solved in an earlier step of a workflow stays omitted.
+  return $captcha_persistence == CAPTCHA_PERSISTENCE_SKIP_ONCE_SUCCESSFUL_PER_FORM_INSTANCE
+    && isset($element['#captcha_info']['solution'], $element['captcha_widgets'])
+    && form_get_errors();
 }

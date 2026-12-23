@@ -374,13 +374,11 @@ function spambot_sfs_request(array $query, array &$data) {
     }
   }
 
-  // Use php serialisation format.
-  $query['f'] = 'serial';
-
-  $url = 'http://www.stopforumspam.com/api?' . http_build_query($query, '', '&');
+  $query['f'] = 'json';
+  $url = 'https://www.stopforumspam.com/api?' . http_build_query($query, '', '&');
   $result = backdrop_http_request($url);
   if (!empty($result->code) && $result->code == 200 && empty($result->error) && !empty($result->data)) {
-    $data = unserialize($result->data);
+    $data = json_decode($result->data, TRUE);
 
     // Store responses to the cache for fast lookups.
     if ($cache_enabled) {
@@ -633,7 +631,7 @@ function spambot_report_account($account, $ip, $evidence) {
     $query['ip_addr'] = $ip;
     $query['evidence'] = truncate_utf8($evidence, SPAMBOT_MAX_EVIDENCE_LENGTH);
 
-    $url = 'http://www.stopforumspam.com/add.php';
+    $url = 'https://www.stopforumspam.com/add.php';
     $options = array(
       'headers' => array('Content-type' => 'application/x-www-form-urlencoded'),
       'method' => 'POST',
