@@ -255,7 +255,7 @@
         "b4f56fda-fb3a-4530-b506-6e3d6057b9ba": {
             "plugin": "layout:custom_block",
             "data": {
-                "status": 1,
+                "status": 0,
                 "module": "layout",
                 "delta": "custom_block",
                 "settings": {

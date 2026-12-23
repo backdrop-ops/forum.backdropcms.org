@@ -145,7 +145,7 @@
                     "style": "default",
                     "block_settings": [],
                     "contexts": [],
-                    "content": "<p>\r\n    Ask your questions here, or bring them to our <a href=\"https://backdropcms.org/news/events\">weekly virtual office hours</a>, everyone welcome.&nbsp;\r\n</p>\r\n<p>\r\n    Our next <a href=\"https://events.backdropcms.org/\">Backdrop LIVE</a> is on 22nd to 24th October. Register now and tell us what you want to talk about.\r\n</p>\r\n<p>\r\n    &nbsp;\r\n</p>",
+                    "content": "<p>\r\n    Ask your questions here, or bring them to our <a href=\"https://backdropcms.org/news/events\">weekly virtual office hours</a>, everyone welcome.&nbsp;\r\n</p>\r\n<p>\r\n    &nbsp;\r\n</p>",
                     "format": "filtered_html",
                     "admin_label": "",
                     "admin_description": ""
