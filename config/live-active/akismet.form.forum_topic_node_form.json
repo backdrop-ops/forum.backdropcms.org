@@ -1,0 +1,14 @@
+{
+    "_config_name": "akismet.form.forum_topic_node_form",
+    "form_id": "forum_topic_node_form",
+    "entity": "node",
+    "bundle": "forum_topic",
+    "mode": "2",
+    "unsure": "moderate",
+    "discard": "1",
+    "enabled_fields": [
+        "title",
+        "body"
+    ],
+    "module": "node"
+}

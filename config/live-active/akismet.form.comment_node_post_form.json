@@ -1,0 +1,14 @@
+{
+    "_config_name": "akismet.form.comment_node_post_form",
+    "form_id": "comment_node_post_form",
+    "entity": "comment",
+    "bundle": "comment_node_post",
+    "mode": "2",
+    "unsure": "moderate",
+    "discard": "1",
+    "enabled_fields": [
+        "subject",
+        "comment_body"
+    ],
+    "module": "comment"
+}

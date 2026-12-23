@@ -1,0 +1,13 @@
+{
+    "_config_name": "akismet.form.user_register_form",
+    "form_id": "user_register_form",
+    "entity": "user",
+    "bundle": "user",
+    "mode": "2",
+    "unsure": "moderate",
+    "discard": "1",
+    "enabled_fields": [
+        "field_name"
+    ],
+    "module": "user"
+}
