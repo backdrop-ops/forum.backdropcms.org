@@ -10,6 +10,11 @@
  *
  * On all Akismet administration pages, check the module configuration and
  * display the corresponding requirements error, if invalid.
+ *
+ * @param bool $force
+ * @param bool $update
+ *
+ * @return array
  */
 function akismet_admin_site_status($force = FALSE, $update = FALSE) {
   $status = _akismet_status($force, $update);
@@ -31,9 +36,6 @@ function akismet_admin_form_list() {
   akismet_admin_site_status();
   _akismet_testing_mode_warning();
 
-  // Reset the cached list of protected forms.
-  akismet_form_cache(TRUE);
-
   $modes = array(
     AKISMET_MODE_ANALYSIS => t('Text analysis'),
   );
@@ -43,10 +45,11 @@ function akismet_admin_form_list() {
     t('Protection mode'),
     array('data' => t('Operations'), 'colspan' => 2),
   );
-  $result = db_query('SELECT form_id FROM {akismet_form}')->fetchCol();
+  $config_names = config_get_names_with_prefix('akismet.form.');
   $forms = array();
-  $module_info = system_get_info('module');
-  foreach ($result as $form_id) {
+  $module_info = (array) system_get_info('module');
+  foreach ($config_names as $config_name) {
+    $form_id = str_replace('akismet.form.', '', $config_name);
     $forms[$form_id] = akismet_form_load($form_id);
     // system_get_info() only supports enabled modules. Default to the module's
     // machine name in case it is disabled.
@@ -107,6 +110,10 @@ function akismet_admin_form_list() {
     $rows[] = $row_attributes + array('data' => $row);
   }
 
+  $build['intro'] = array(
+    '#markup' => _akismet_admin_intro(),
+  );
+
   $build['forms'] = array(
     '#theme' => 'table',
     '#header' => $header,
@@ -114,19 +121,30 @@ function akismet_admin_form_list() {
     '#empty' => l(t('Add form'), 'admin/config/content/akismet/add'),
   );
 
+  $build['help'] = array(
+    '#type' => 'details',
+    '#summary' => t('Help'),
+  );
+  $build['help']['intro'] = array(
+    '#markup' => _akismet_admin_help(),
+  );
+
   return $build;
 }
 
 /**
  * Return registered forms as an array suitable for a 'checkboxes' form element #options property.
+ *
+ * @return array
  */
 function akismet_admin_form_options() {
   // Retrieve all registered forms.
   $form_list = akismet_form_list();
 
   // Remove already configured form ids.
-  $result = db_query('SELECT form_id FROM {akismet_form}')->fetchCol();
-  foreach ($result as $form_id) {
+  $config_names = config_get_names_with_prefix('akismet.form.');
+  foreach ($config_names as $config_name) {
+    $form_id = str_replace('akismet.form.', '', $config_name);
     unset($form_list[$form_id]);
   }
   // If all registered forms are configured already, output a message, and
@@ -137,7 +155,7 @@ function akismet_admin_form_options() {
   }
 
   // Load module information.
-  $module_info = system_get_info('module');
+  $module_info = (array) system_get_info('module');
 
   // Transform form information into an associative array suitable for #options.
   $options = array();
@@ -191,7 +209,7 @@ function akismet_admin_configure_form($form, &$form_state, $akismet_form = NULL)
   );
   $form['#attached'] = array(
     'js' => array(
-      backdrop_get_path('module', 'akismet') . '/akismet.admin.js',
+      backdrop_get_path('module', 'akismet') . '/js/akismet.admin.js',
     ),
   );
 
@@ -363,7 +381,7 @@ function akismet_admin_configure_form_submit($form, &$form_state) {
   $akismet_form['enabled_fields'] = $enabled_fields;
 
   $status = akismet_form_save($akismet_form);
-  if ($status === SAVED_NEW) {
+  if ($status) {
     backdrop_set_message(t('The form protection has been added.'));
   }
   else {
@@ -530,7 +548,7 @@ function akismet_admin_settings($form, &$form_state) {
     '#required' => TRUE,
   );
   $form['#submit'][] = 'akismet_admin_settings_prepare_submit';
-  $form = system_settings_form($form);
+  $form = (array) system_settings_form($form);
   $form['#submit'][] = 'akismet_admin_settings_submit';
   return $form;
 }
@@ -581,4 +599,39 @@ function akismet_admin_verify_key_ajax_callback($form, &$form_state) {
   }
   $form_state['storage']['akismet_ping'] = $form['access-keys']['ping_holder']['akismet_ping_replace']['response']['#markup'] = $log_message;
   return $form['access-keys']['ping_holder']['akismet_ping_replace'];
+}
+
+/**
+ * @return string
+ */
+function _akismet_admin_intro() {
+  $output = '<p>';
+  $output .= t('All listed forms below are protected by Akismet, unless users are able to <a href="@permissions-url">bypass Akismet\'s protection</a>.', array(
+    '@permissions-url' => url('admin/config/people/permissions', array('fragment' => 'module-akismet')),
+  ));
+  $output .= ' ';
+  $output .= t('You can <a href="@add-form-url">add a form</a> to protect, configure already protected forms, or remove the protection.', array(
+    '@add-form-url' => url('admin/config/content/akismet/add'),
+  ));
+  $output .= '</p>';
+
+  return $output;
+}
+
+/**
+ * @return string
+ */
+function _akismet_admin_help() {
+  $output = '<p>';
+  $output .= t('Allowing users to react, participate and contribute while still keeping your site\'s content under control can be a huge challenge. <a href="@akismet-website">Akismet</a> is a web service that helps you stop spam. When content moderation becomes easier, you have more time and energy to interact with your site visitors and community. For more information, see <a href="@akismet-works">how Akismet works</a>.', array(
+    '@akismet-website' => 'https://akismet.com',
+    '@akismet-works' => 'https://www.akismet.com/how',
+  ));
+  $output .= '</p><p>';
+  $output .= t('Data from your site is processed and stored as explained in the <a href="@akismet-privacy">privacy policy</a> of Akismet\'s parent company, Automattic. It is your responsibility to provide necessary notices and obtain the appropriate consent regarding Akismet\'s use of submitted data.', array(
+    '@akismet-privacy' => 'http://automattic.com/privacy/',
+  ));
+  $output .= '</p>';
+
+  return $output;
 }

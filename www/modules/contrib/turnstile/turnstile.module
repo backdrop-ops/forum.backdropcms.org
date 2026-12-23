@@ -93,11 +93,7 @@ function turnstile_captcha($op, $captcha_type = '') {
           $data = array(
             '#tag' => 'script',
             '#value' => '',
-            '#attributes' => array(
-              'src' => url($turnstile_src, array('query' => array('hl' => $language->langcode), 'absolute' => TRUE)),
-              'async' => 'async',
-              'defer' => 'defer',
-            ),
+            '#attributes' => array('src' => $turnstile_src, 'async' => 'async', 'defer' => 'defer'),
           );
           backdrop_add_html_head($data, 'turnstile_api');
         } else {
@@ -113,6 +109,12 @@ function turnstile_captcha($op, $captcha_type = '') {
  * CAPTCHA Callback; Validates the Turnstile code.
  */
 function turnstile_captcha_validation($solution, $response, $element, $form_state) {
+  // Skip validation during AJAX form rebuilds — the token is single-use
+  // and will be validated on the actual submission.
+  if (!empty($form_state['rebuild'])) {
+    return TRUE;
+  }
+
   $config = config('turnstile.settings');
   $turnstile_site_key = $config->get('site_key');
   $turnstile_secret_key = $config->get('secret_key');

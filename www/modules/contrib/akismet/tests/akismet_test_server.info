@@ -5,7 +5,7 @@ type = module
 package = Testing
 hidden = TRUE
 
-; Added by Backdrop CMS packaging script on 2023-11-21
+; Added by Backdrop CMS packaging script on 2026-11-30
 project = akismet
-version = 1.x-2.0.3
-timestamp = 1700590274
+version = 1.x-2.0.5
+timestamp = 1796070159

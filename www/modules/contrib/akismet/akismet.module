@@ -74,41 +74,12 @@ function akismet_config_info() {
     'label' => t('Akismet settings'),
     'group' => t('Configuration'),
   );
+  $prefixes['akismet.form'] = array(
+    'name_key' => 'form_id',
+    'label_key' => 'form_id',
+    'group' => t('Akismet forms'),
+  );
   return $prefixes;
-}
-
-/**
- * Implements hook_help().
- */
-function akismet_help($path, $arg) {
-  $output = '';
-
-  if ($path == 'admin/config/content/akismet') {
-    $output .= '<p>';
-    $output .= t('All listed forms below are protected by Akismet, unless users are able to <a href="@permissions-url">bypass Akismet\'s protection</a>.', array(
-      '@permissions-url' => url('admin/config/people/permissions', array('fragment' => 'module-akismet')),
-    ));
-    $output .= ' ';
-    $output .= t('You can <a href="@add-form-url">add a form</a> to protect, configure already protected forms, or remove the protection.', array(
-      '@add-form-url' => url('admin/config/content/akismet/add'),
-    ));
-    $output .= '</p>';
-    return $output;
-  }
-
-  if ($path == 'admin/help#akismet') {
-    $output = '<p>';
-    $output .= t('Allowing users to react, participate and contribute while still keeping your site\'s content under control can be a huge challenge. <a href="@akismet-website">Akismet</a> is a web service that helps you stop spam. When content moderation becomes easier, you have more time and energy to interact with your site visitors and community. For more information, see <a href="@akismet-works">how Akismet works</a>.', array(
-      '@akismet-website' => 'https://akismet.com',
-      '@akismet-works' => 'https://www.akismet.com/how',
-    ));
-    $output .= '</p><p>';
-    $output .= t('Data from your site is processed and stored as explained in the <a href="@akismet-privacy">privacy policy</a> of Akismet\'s parent company, Automattic. It is your responsibility to provide necessary notices and obtain the appropriate consent regarding Akismet\'s use of submitted data.', array(
-      '@akismet-privacy' => 'http://automattic.com/privacy/',
-    ));
-    $output .= '</p>';
-    return $output;
-  }
 }
 
 /**
@@ -190,10 +161,10 @@ function akismet_menu() {
 /**
  * Menu access callback; Checks if the module is operational.
  *
- * @param $permission
+ * @param string|false $permission
  *   An optional permission string to check with user_access().
  *
- * @return
+ * @return bool
  *   TRUE if the module has been configured and user_access() has been checked,
  *   FALSE otherwise.
  */
@@ -208,9 +179,9 @@ function _akismet_access($permission = FALSE) {
 /**
  * Menu access callback; Determine access to report to Akismet.
  *
- * @param $entity
+ * @param string $entity
  *   The entity type of the data to report.
- * @param $id
+ * @param int $id
  *   The entity id of the data to report.
  *
  * @todo Revamp this based on new {akismet}.form_id info.
@@ -274,7 +245,13 @@ function akismet_modules_installed($modules) {
  * Implements hook_modules_uninstalled().
  */
 function akismet_modules_uninstalled($modules) {
-  db_delete('akismet_form')->condition('module', $modules)->execute();
+  $config_names = config_get_names_with_prefix('akismet.form.');
+  foreach ($config_names as $config_name) {
+    $config = config($config_name);
+    if (in_array($config->get('module'), $modules)) {
+      $config->delete();
+    }
+  }
 }
 
 /**
@@ -291,9 +268,9 @@ function akismet_cron() {
 /**
  * Load a Akismet data record from the database.
  *
- * @param $entity
+ * @param string $entity
  *   The entity type to retrieve data for.
- * @param $id
+ * @param int $id
  *   The entity id to retrieve data for.
  *
  * @return stdClass
@@ -309,7 +286,7 @@ function akismet_data_load($entity, $id) {
 /**
  * Loads the Akismet data records from the database for a specific entity type.
  *
- * @param $entity
+ * @param string $type
  *   The entity type to retrieve data for.
  *
  * @return array
@@ -331,7 +308,7 @@ function akismet_entity_type_load($type) {
  * anyone; $id is expected to be a Akismet session id instead of an entity id
  * then.
  *
- * @param $data
+ * @param object $data
  *   An object containing Akismet session data for the entity, containing at
  *   least the following properties:
  *   - entity: The entity type of the data to save.
@@ -364,9 +341,9 @@ function akismet_data_save($data) {
 /**
  * Updates stored Akismet session data to mark a bad post as moderated.
  *
- * @param $entity
+ * @param string $entity
  *   The entity type of the moderated post.
- * @param $id
+ * @param int $id
  *   The entity id of the moderated post.
  */
 function akismet_data_moderate($entity, $id) {
@@ -387,9 +364,9 @@ function akismet_data_moderate($entity, $id) {
 /**
  * Deletes a Akismet session data record from the database.
  *
- * @param $entity
+ * @param string $entity
  *   The entity type to delete data for.
- * @param $id
+ * @param int $id
  *   The entity id to delete data for.
  */
 function akismet_data_delete($entity, $id) {
@@ -399,9 +376,9 @@ function akismet_data_delete($entity, $id) {
 /**
  * Deletes multiple Akismet session data records from the database.
  *
- * @param $entity
+ * @param string $entity
  *   The entity type to delete data for.
- * @param $ids
+ * @param array $ids
  *   An array of entity ids to delete data for.
  */
 function akismet_data_delete_multiple($entity, array $ids) {
@@ -463,12 +440,14 @@ function akismet_data_delete_form_submit($form, &$form_state) {
 /**
  * Sends feedback for a Akismet session data record.
  *
- * @param $entity
+ * @param string $entity
  *   The entity type to send feedback for.
- * @param $id
+ * @param int $id
  *   The entity id to send feedback for.
- * @param $feedback
+ * @param string $feedback
  *   The feedback reason for reporting content.
+ *
+ * @return bool
  */
 function akismet_data_report($entity, $id, $feedback) {
   return akismet_data_report_multiple($entity, array($id), $feedback);
@@ -477,11 +456,11 @@ function akismet_data_report($entity, $id, $feedback) {
 /**
  * Sends feedback for multiple Akismet session data records.
  *
- * @param $entity
+ * @param string $entity
  *   The entity type to send feedback for.
- * @param $ids
+ * @param array $ids
  *   An array of entity ids to send feedback for.
- * @param $feedback
+ * @param string $feedback
  *   The feedback reason for reporting content: either 'spam' or 'ham'
  *
  * @return bool
@@ -611,15 +590,19 @@ function akismet_form_alter(&$form, &$form_state, $form_id) {
     // But not all of its bundles may be protected. We therefore need to figure
     // out whether the bundle of the entity being deleted is protected - which
     // is a reverse-mapping that does not exist in D7.
-    $is_protected = TRUE;
+    $is_protected = FALSE;
     $is_entity = !empty($form_info['entity']);
     $has_entity_argument = isset($form_state['build_info']['args'][0]) && is_object($form_state['build_info']['args'][0]);
     if ($is_entity && $has_entity_argument) {
       list(, , $bundle) = entity_extract_ids($form_info['entity'], $form_state['build_info']['args'][0]);
-      $is_protected = db_query_range('SELECT 1 FROM {akismet_form} WHERE entity = :entity AND bundle = :bundle', 0, 1, array(
-        ':entity' => $form_info['entity'],
-        ':bundle' => $bundle,
-      ))->fetchField();
+
+      $config_names = config_get_names_with_prefix('akismet.form.');
+      foreach ($config_names as $config_name) {
+        $config = config($config_name);
+        if ($config->get('entity') == $form_info['entity'] && $config->get('bundle') == $bundle) {
+          $is_protected = TRUE;
+        }
+      }
     }
     if (!$is_protected) {
       return;
@@ -644,13 +627,14 @@ function akismet_form_alter(&$form, &$form_state, $form_id) {
 }
 
 /**
- * Returns a cached mapping of protected and delete confirmation form ids.
+ * Returns a static cached mapping of protected and delete confirmation form
+ * ids.
  *
- * @param $reset
- *   (optional) Boolean whether to reset the static cache, flush the database
- *   cache, and return nothing (TRUE). Defaults to FALSE.
+ * @param bool $reset
+ *   (optional) Boolean whether to reset the static cache,
+ *   and return nothing (TRUE). Defaults to FALSE.
  *
- * @return
+ * @return array
  *   An associative array containing:
  *   - protected: An associative array whose keys are protected form IDs and
  *     whose values are the corresponding module names the form belongs to.
@@ -670,9 +654,6 @@ function akismet_form_cache($reset = FALSE) {
   $forms = &backdrop_static(__FUNCTION__);
 
   if ($reset) {
-    // This catches both 'akismet:form_cache' as well as akismet_form_load()'s
-    // 'akismet:form:*' entries.
-    cache_clear_all('akismet:form', 'cache', TRUE);
     unset($forms);
     return;
   }
@@ -681,12 +662,14 @@ function akismet_form_cache($reset = FALSE) {
     return $forms;
   }
 
-  if ($cache = cache_get('akismet:form_cache')) {
-    $forms = $cache->data;
-    return $forms;
+  $config_names = config_get_names_with_prefix('akismet.form.');
+  $protected = array();
+  foreach ($config_names as $config_name) {
+    $config = config($config_name);
+    $protected[$config->get('form_id')] = $config->get('module');
   }
 
-  $forms['protected'] = db_query("SELECT form_id, module FROM {akismet_form}")->fetchAllKeyed();
+  $forms['protected'] = $protected;
 
   // Build a list of delete confirmation forms of entities integrating with
   // Akismet, so we are able to alter the delete confirmation form to display
@@ -707,13 +690,14 @@ function akismet_form_cache($reset = FALSE) {
       }
     }
   }
-  cache_set('akismet:form_cache', $forms);
 
   return $forms;
 }
 
 /**
  * Returns a list of protectable forms registered via hook_akismet_form_info().
+ *
+ * @return array
  */
 function akismet_form_list() {
   $form_list = array();
@@ -738,11 +722,11 @@ function akismet_form_list() {
 /**
  * Returns information about a form registered via hook_akismet_form_info().
  *
- * @param $form_id
+ * @param string $form_id
  *   The form id to return information for.
- * @param $module
+ * @param string $module
  *   The module name $form_id belongs to.
- * @param array $form_list
+ * @param array|null $form_list
  *   (optional) The return value of hook_akismet_form_list() of $module, if
  *   already known. Primarily used by akismet_form_load().
  */
@@ -827,7 +811,7 @@ function akismet_form_info_add_fields(&$form_info, $entity_type, $bundle) {
 
   if (!empty($entity_info['fieldable'])) {
     // Add form element mappings for any text fields attached to the bundle.
-    $fields = field_info_fields();
+    $fields = (array) field_info_fields();
     foreach (field_info_instances($entity_type, $bundle) as $field_name => $field) {
       if (in_array($fields[$field_name]['type'], array('text', 'text_long', 'text_with_summary'))) {
         $form_info['elements'][$field_name] = check_plain(t($field['label']));
@@ -839,8 +823,10 @@ function akismet_form_info_add_fields(&$form_info, $entity_type, $bundle) {
 /**
  * Creates a bare Akismet form configuration.
  *
- * @param $form_id
+ * @param string $form_id
  *   The form ID to create the Akismet form configuration for.
+ *
+ * @return array
  */
 function akismet_form_new($form_id) {
   $akismet_form = array();
@@ -859,50 +845,59 @@ function akismet_form_new($form_id) {
 
 /**
  * Menu argument loader; Loads Akismet configuration and form information for a given form id.
+ *
+ * @param string $form_id
+ *
+ * @return array
  */
 function akismet_form_load($form_id) {
-  $cid = 'akismet:form:' . $form_id;
-  if ($cache = cache_get($cid)) {
-    return $cache->data;
+  $akismet_form = config_get('akismet.form.' . $form_id);
+  if ($akismet_form) {
+    // Attach form registry information.
+    $form_info = akismet_form_info($form_id, $akismet_form['module']);
+    $akismet_form += $form_info;
+
+    // Override entity type and bundle information with current values from
+    // the form registry. These properties were originally not stored in
+    // akismet.form and only introduced in 7.x-2.2. The update path is only
+    // able to map entity types/bundles in Backdrop core. Any other form
+    // protections need to be updated manually. That is the situation in which
+    // $akismet_form has NULL values from the database, but the form registry
+    // actually contains the proper values.
+    // @todo Remove in later versions.
+    // @todo Clean up _list() + _info() hook API design and pass the base
+    //   $form_info from _list() into _info(), so that it extends that
+    //   definition instead of replacing it.
+    $akismet_form['entity'] = $form_info['entity'];
+    $akismet_form['bundle'] = $form_info['bundle'];
   }
-  else {
-    $akismet_form = db_query('SELECT * FROM {akismet_form} WHERE form_id = :form_id', array(':form_id' => $form_id))->fetchAssoc();
-    if ($akismet_form) {
-      $akismet_form['enabled_fields'] = unserialize($akismet_form['enabled_fields']);
 
-      // Attach form registry information.
-      $form_info = akismet_form_info($form_id, $akismet_form['module']);
-      $akismet_form += $form_info;
-
-      // Override entity type and bundle information with current values from
-      // the form registry. These properties were originally not stored in
-      // {akismet_form} and only introduced in 7.x-2.2. The update path is only
-      // able to map entity types/bundles in Backdrop core. Any other form
-      // protections need to be updated manually. That is the situation in which
-      // $akismet_form has NULL values from the database, but the form registry
-      // actually contains the proper values.
-      // @todo Remove in later versions.
-      // @todo Clean up _list() + _info() hook API design and pass the base
-      //   $form_info from _list() into _info(), so that it extends that
-      //   definition instead of replacing it.
-      $akismet_form['entity'] = $form_info['entity'];
-      $akismet_form['bundle'] = $form_info['bundle'];
-
-      cache_set($cid, $akismet_form);
-    }
-  }
   return $akismet_form;
 }
 
 /**
  * Saves an Akismet form configuration.
+ *
+ * @param array $akismet_form
+ *   Passed by reference.
+ *
+ * @return int|false
  */
 function akismet_form_save(&$akismet_form) {
-  $exists = db_query_range('SELECT 1 FROM {akismet_form} WHERE form_id = :form_id', 0, 1, array(':form_id' => $akismet_form['form_id']))->fetchField();
-  $status = backdrop_write_record('akismet_form', $akismet_form, ($exists ? 'form_id' : array()));
+  $config = config('akismet.form.' . $akismet_form['form_id']);
+  $is_new = $config->isNew();
+  $config->set('form_id', $akismet_form['form_id']);
+  $config->set('entity', $akismet_form['entity']);
+  $config->set('bundle', $akismet_form['bundle']);
+  $config->set('mode', $akismet_form['mode']);
+  $config->set('unsure', $akismet_form['unsure']);
+  $config->set('discard', $akismet_form['discard']);
+  $config->set('enabled_fields', $akismet_form['enabled_fields']);
+  $config->set('module', $akismet_form['module']);
+  $config->save();
 
   // Allow modules to react on saved form configurations.
-  if ($status === SAVED_NEW) {
+  if ($is_new) {
     module_invoke_all('akismet_form_insert', $akismet_form);
   }
   else {
@@ -912,18 +907,19 @@ function akismet_form_save(&$akismet_form) {
   // Flush cached Akismet forms and the Akismet form mapping cache.
   akismet_form_cache(TRUE);
 
-  return $status;
+  return $is_new;
 }
 
 /**
  * Deletes an Akismet form configuration.
+ *
+ * @param string $form_id
  */
 function akismet_form_delete($form_id) {
   $akismet_form = akismet_form_load($form_id);
 
-  db_delete('akismet_form')
-    ->condition('form_id', $form_id)
-    ->execute();
+  $config = config('akismet.form.' . $form_id);
+  $config->delete();
 
   // Allow modules to react on saved form configurations.
   module_invoke_all('akismet_form_delete', $akismet_form);
@@ -956,14 +952,14 @@ function akismet_form_delete($form_id) {
  *
  * @see hook_akismet_form_info()
  *
- * @param $form_state
+ * @param array $form_state
  *   An associative array containing
  *   - values: The submitted form values.
  *   - buttons: A list of button form elements. See form_state_values_clean().
- * @param $fields
+ * @param array $fields
  *   A list of strings representing form elements to extract. Nested fields are
  *   in the form of 'parent][child'.
- * @param $mapping
+ * @param array $mapping
  *   An associative array of form elements to map to Akismet's dedicated data
  *   properties. See hook_akismet_form_info() for details.
  *
@@ -1156,6 +1152,10 @@ function akismet_form_get_values(&$form_state, $fields, $mapping) {
  *
  * Takes a potentially nested array and returns all non-empty string values in
  * nested keys as new indexed array.
+ *
+ * @param array $values
+ *
+ * @return array
  */
 function _akismet_flatten_form_values($values) {
   $flat_values = array();
@@ -1185,9 +1185,9 @@ function _akismet_flatten_form_values($values) {
 /**
  * Helper function to determine protected forms for an entity.
  *
- * @param $type
+ * @param string $type
  *   The type of entity to check.
- * @param $bundle
+ * @param array $bundles
  *   An array of bundle names to check.
  *
  * @return array
@@ -1203,10 +1203,14 @@ function _akismet_get_entity_forms_protected($type, $bundles = array()) {
   $protected_bundles = array();
   foreach ($bundles as $bundle) {
     if (!isset($protected[$type][$bundle])) {
-      $protected[$type][$bundle] = db_query_range('SELECT 1 FROM {akismet_form} WHERE entity = :entity AND bundle = :bundle', 0, 1, array(
-        ':entity' => $type,
-        ':bundle' => isset($bundle) ? $bundle : $type,
-      ))->fetchField();
+      $config_names = config_get_names_with_prefix('akismet.form.');
+      foreach ($config_names as $config_name) {
+        $config = config($config_name);
+        $bundle = isset($bundle) ? $bundle : $type;
+        if ($config->get('entity') == $type && $config->get('bundle') == $bundle) {
+          $protected[$type][$bundle] = 1;
+        }
+      }
     }
     if (!empty($protected[$type][$bundle])) {
       $protected_bundles[] = $bundle;
@@ -1499,6 +1503,10 @@ function akismet_validate_analysis(&$form, &$form_state) {
 
 /**
  * Removes possibly sensitive entries from an array of $_SERVER data.
+ *
+ * @param array $server_vars
+ *
+ * @return array
  */
 function _akismet_prepare_server_vars($server_vars) {
   static $safe_to_send = array(
@@ -1592,10 +1600,10 @@ function akismet_form_submit($form, &$form_state) {
 /**
  * Instantiates a new Akismet client.
  *
- * @param $class
+ * @param string|null $class
  *   (optional) The name of a Akismet client implementation class to instantiate.
  *   Overrides the 'akismet_class' configuration variable. Debug use only.
- * @param $force
+ * @param bool $force
  *   (optional) If true, then a new class is always instantiated.
  *
  * @return Akismet
@@ -1634,7 +1642,7 @@ function akismet($class = NULL, $force = FALSE) {
  * This collection expects that at least one entry is logged that contains the
  * primary log message and its severity.
  *
- * @param array $entry
+ * @param array|null $entry
  *   (optional) An associative array describing the entry to add to the log.
  *   If supplied, the special keys 'message' and 'arguments' are taken over as
  *   primary log message. All other key/value pairs will be appended to the
@@ -1657,7 +1665,7 @@ function akismet($class = NULL, $force = FALSE) {
  *
  * @see akismet_exit()
  */
-function akismet_log(array $entry = NULL, $severity = NULL, $reset = FALSE) {
+function akismet_log(?array $entry = NULL, $severity = NULL, $reset = FALSE) {
   // Start with debug severity level.
   $log = &backdrop_static(__FUNCTION__, array());
 
@@ -1720,13 +1728,13 @@ function akismet_log_write() {
 /**
  * Log an Akismet system message.
  *
- * @param $log
- *   @todo A list of message parts. Each item is an associative array whose keys are
- *   log message strings and whose corresponding values are t()-style
- *   replacement token arguments. At least one part is required.
- *
  * In essence, this is a poor man's YAML implementation (give or take some
  * details, but note especially the indentation for array sub-elements).
+ *
+ * @param array $log
+ *   A list of message parts. Each item is an associative array whose keys are
+ *   log message strings and whose corresponding values are t()-style
+ *   replacement token arguments. At least one part is required.
  */
 function _akismet_format_log(array $log) {
   $message = isset($log['message']) ? $log['message'] : '';
@@ -1848,9 +1856,9 @@ function _akismet_format_log(array $log) {
  *
  * Backported from Drupal 8.
  *
- * @param $string
+ * @param string $string
  *   A string containing placeholders.
- * @param $args
+ * @param array $args
  *   An associative array of replacements to make. Occurrences in $string of
  *   any key in $args are replaced with the corresponding value, after
  *   sanitization. The sanitization function depends on the first character of
@@ -1861,6 +1869,8 @@ function _akismet_format_log(array $log) {
  *     displayed on a page on the site.
  *   - %variable: Escaped as a placeholder for user-submitted content using
  *     backdrop_placeholder(), which shows up as <em>emphasized</em> text.
+ *
+ * @return string
  *
  * @see t()
  * @ingroup sanitization
@@ -1895,7 +1905,7 @@ function _akismet_format_string($string, array $args = array()) {
  *   - entity: The entity type of the data in the record.
  *   - id: The entity id.
  *   - request: The original request data sent to Akismet.
- * @param $reason
+ * @param string $reason
  *   The feedback to send: either 'spam' or 'ham'.
  *
  * @return int|string
@@ -1924,7 +1934,7 @@ function _akismet_send_feedback($data, $reason = 'spam') {
 /**
  * Fetch the site's Akismet statistics from the API.
  *
- * @param $refresh
+ * @param bool $refresh
  *   A boolean if TRUE, will force the statistics to be re-fetched and stored
  *   in the cache.
  *
@@ -1950,6 +1960,9 @@ function akismet_get_statistics($refresh = FALSE) {
       ));
 
       foreach ($statistics as $statistic) {
+        // @todo the method does not exist - either create one based on Akismet
+        // API or remove.
+        /** @var Akismet $result */
         $result = akismet()->getStatistics(array('type' => $statistic));
         if ($result === Akismet::NETWORK_ERROR || $result === Akismet::AUTH_ERROR) {
           // If there was an error, stop fetching statistics and store FALSE
@@ -1982,7 +1995,12 @@ function akismet_get_statistics($refresh = FALSE) {
  */
 function akismet_field_extra_fields() {
   $extras = array();
-  $forms = array_flip(db_query('SELECT form_id FROM {akismet_form}')->fetchCol());
+  $forms = array();
+  $config_names = config_get_names_with_prefix('akismet.form.');
+  foreach ($config_names as $config_name) {
+    $form_id = str_replace('akismet.form.', '', $config_name);
+    $forms[$form_id] = $form_id;
+  }
   foreach (akismet_form_list() as $form_id => $info) {
     // @todo Technically, an 'entity' does not need to be a Entity/Field API
     //   kind of entity. Ideally of course, developers should use fieldable
@@ -2112,7 +2130,7 @@ function node_akismet_form_info($form_id) {
     ),
   );
   // @see node_permission()
-  if (in_array($type->type, node_permissions_get_configured_types())) {
+  if (in_array($type->type, (array) node_permissions_get_configured_types())) {
     $form_info['bypass access'][] = 'edit any ' . $type->type . ' content';
     $form_info['bypass access'][] = 'delete any ' . $type->type . ' content';
   }
@@ -2160,8 +2178,10 @@ function akismet_form_node_multiple_delete_confirm_submit($form, &$form_state) {
 /**
  * Entity report access callback for nodes.
  *
- * @param $entity
+ * @param Entity|null $entity
  *   Optional entity object to check access to a specific entity.
+ *
+ * @return bool
  */
 function node_akismet_entity_report_access($entity = NULL) {
   // All nodes can be reported as long as the user has access to view.
@@ -2177,8 +2197,10 @@ function node_akismet_entity_report_access($entity = NULL) {
 /**
  * Entity context created callback for nodes.
  *
- * @param $id
+ * @param int|null $id
  *   The id of the node.
+ *
+ * @return string|false
  */
 function node_akismet_context_created($id = NULL) {
   if (empty($id)) {
@@ -2251,8 +2273,10 @@ function comment_akismet_form_info($form_id) {
 /**
  * Entity report access callback for comments.
  *
- * @param $entity
+ * @param Entity $entity
  *   Optional entity object to check access to a specific entity.
+ *
+ * @return bool
  */
 function comment_akismet_entity_report_access($entity = NULL) {
   // All comments can be reported as long as the user has access to view the
@@ -2510,8 +2534,8 @@ function akismet_action_info() {
 /**
  * Unpublishes a comment.
  *
- * @param $comment
- *   An optional comment object.
+ * @param Comment $comment
+ *   A comment object.
  * @param array $context
  *   Array with components:
  *   - 'cid': Comment ID. Required if $comment is not given.
@@ -2535,7 +2559,7 @@ function akismet_comment_unpublish_action($comment, $context) {
  *
  * @param Node $node
  *   A node entity.
- * @param $context
+ * @param array $context
  *   Contextual information about the triggered action..
  *
  * @ingroup actions
@@ -2557,7 +2581,7 @@ function akismet_node_unpublish_action(Node $node, $context) {
 function akismet_form_comment_admin_overview_alter(&$form, &$form_state, $form_id) {
   // Ensure action is available to old comment admin overview.
   if ($form_state['build_info']['args'][0] != 'approval') {
-    $form['options']['operation']['#options']['akismet_unpublish_comment_action'] = t('Report as spam and unpublish');
+    $form['operations']['operation']['#options']['akismet_unpublish_comment_action'] = t('Report as spam and unpublish');
   }
   $form['#submit'][] = "akismet_form_comment_admin_overview_submit";
 }
@@ -2585,10 +2609,10 @@ function akismet_form_comment_admin_overview_submit($form, &$form_state) {
 /**
  * Gets all callbacks and checks permissions for entities.
  *
- * @param $entity_type
+ * @param string $entity_type
  *   The type of entity to check.
- * @param $entities
- *   An array of entities to check.
+ * @param Entity $entity
+ *   An entity to check.
  *
  * @return array
  *   An indexed array of allowed entities
