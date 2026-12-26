@@ -1,0 +1,11 @@
+type = module
+name = Domain Registration
+description = Allows or restricts registration based on an email address domain.
+backdrop = 1.x
+
+configure = admin/config/people/domain_registration
+
+; Added by Backdrop CMS packaging script on 2025-04-23
+project = domain_registration
+version = 1.x-1.3.1
+timestamp = 1745448798
