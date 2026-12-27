@@ -59,7 +59,8 @@
         "update": true,
         "user": true,
         "views": true,
-        "views_ui": true
+        "views_ui": true,
+        "domain_registration": true
     },
     "themes": {
         "borg": true,

@@ -174,7 +174,8 @@
         "administer feeds",
         "use text format markdown",
         "administer comment settings",
-        "administer turnstile"
+        "administer turnstile",
+        "administer domain registration"
     ],
     "description": ""
 }
