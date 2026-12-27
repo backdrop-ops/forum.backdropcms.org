@@ -1,0 +1,11 @@
+type = module
+name = Email Registration
+description = Allows or restricts registration based on email address regexes.
+backdrop = 1.x
+
+configure = admin/config/people/email_registration
+
+; Added by Backdrop CMS packaging script on 2026-12-27
+project = email_registration
+version = 1.x-1.1
+timestamp = 1798394974

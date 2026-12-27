@@ -1,0 +1,222 @@
+<?php
+/**
+ * @file
+ * Email Registration module file.
+ */
+define('EMAIL_REGISTRATION_ALLOW', 0);
+define('EMAIL_REGISTRATION_DENY', 1);
+
+/**
+ * Implements hook_config_info().
+ */
+function email_registration_config_info() {
+  $prefixes['email_registration.settings'] = array(
+    'label' => t('Settings for Email Registration module.'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_menu().
+ */
+function email_registration_menu() {
+  $items['admin/config/people/email_registration'] = array(
+    'title' => 'Email registration',
+    'description' => 'Set email address regexes for registration',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('email_registration_admin_form'),
+    'access arguments' => array('administer email registration'),
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_permission().
+ */
+function email_registration_permission() {
+  return array(
+    'administer email registration' => array(
+      'title' => t('Administer email registration'),
+      'description' => t('Allows a user to administer the email registration regex settings.'),
+    ),
+  );
+}
+
+/**
+ * Administration form for email registration restriction settings.
+ */
+function email_registration_admin_form($form, &$form_state) {
+  $config = config('email_registration.settings');
+  $form['#config'] = 'email_registration.settings';
+
+  $options = array(
+    EMAIL_REGISTRATION_ALLOW => t('Allow only email addresses matching the below to register'),
+    EMAIL_REGISTRATION_DENY => t('Prevent email addresses matching the below from registering'),
+  );
+  $form['method'] = array(
+    '#type' => 'radios',
+    '#required' => TRUE,
+    '#options' => $options,
+    '#title' => t('Restriction Type'),
+    '#default_value' => $config->get('method'),
+    '#description' => t('Choose how the email address regex list operates. Only allow matching email addresses to register, or prevent matching email addresses from registering.'),
+  );
+  $form['address_list'] = array(
+    '#type' => 'textarea',
+    '#required' => FALSE,
+    '#title' => t('Email addresses'),
+    '#default_value' => $config->get('address_list'),
+    '#description' => t('Enter email addresses as regexes to restrict registration, one entry per line. Example: ^[a-zA-Z]{4}\d*@mydomain\.com$ matches "four letters followed by any number of digits followed by @mydomain.com".'),
+  );
+  $form[] = array(
+    '#type' => 'help',
+    '#markup' => t('Use these buttons to check if the list of regexes matches any currently unblocked users and/or to see the specific matching users.'),
+  );
+  $form['check_unblocked'] = array(
+    '#type' => 'submit',
+    '#value' => t('Check unblocked'),
+    '#id' => 'check-unblocked',
+  );
+  $form['list_unblocked'] = array(
+    '#type' => 'submit',
+    '#value' => t('List unblocked'),
+    '#id' => 'list-unblocked',
+  );
+
+  $form['message'] = array(
+    '#type' => 'textfield',
+    '#required' => TRUE,
+    '#title' => t('Error message'),
+    '#maxlength' => 512,
+    '#size' => 120,
+    '#default_value' => $config->get('message'),
+    '#description' => t('Error message to display if the email address does not validate.'),
+  );
+
+  $form['actions'] = array(
+    '#type' => 'actions',
+    'submit' => array(
+      '#type' => 'submit',
+      '#value' => t('Save configuration'),
+      '#id' => 'save-settings',
+    ),
+  );
+
+  $form['#submit'][] = 'email_registration_admin_form_submit';
+  $form['#theme'] = 'system_settings_form';
+  return $form;
+}
+
+/**
+ * Submission function for the admin form.
+ */
+ function email_registration_admin_form_submit($form, &$form_state) {
+  $address_list = array_map('trim', explode("\n", $form_state['values']['address_list']));
+  if (count($address_list) == 1 && $address_list[0] == '') {
+    $address_list = array();
+  }
+
+  switch($form_state['clicked_button']['#id']) {
+    case 'check-unblocked':
+      if (!empty($address_list)) {
+        foreach ($address_list as $pattern) {
+          $count = (int) db_query('
+            SELECT COUNT(*)
+            FROM {users}
+            WHERE status = 1
+            AND mail REGEXP :pattern', array(':pattern' => $pattern))
+            ->fetchField();
+          if ($count) {
+            backdrop_set_message(format_plural($count, 'One unblocked user matches @pattern.', '@count unblocked users match @pattern.', array('@pattern' => $pattern)), 'info');
+          }
+          else {
+            backdrop_set_message(t('There are no unblocked users that match @pattern.', array('@pattern' => $pattern)), 'info');
+          }
+        }
+      }
+      else {
+        backdrop_set_message(t('There are no regexes.'), 'warning');
+      }
+      break;
+
+    case 'list-unblocked':
+      if (!empty($address_list)) {
+        $matches = db_query('
+          SELECT uid, mail, name
+          FROM {users}
+          WHERE status = 1
+          AND mail REGEXP :pattern', array(':pattern' => '(' . implode(')|(', $address_list) . ')'))
+          ->fetchAllAssoc('uid', PDO::FETCH_ASSOC);
+        if (!empty($matches)) {
+          $items = array();
+          foreach ($matches as $data) {
+            $items[] = t('@mail (!name_link)', array(
+              '@mail' => $data['mail'],
+              '!name_link' => l($data['name'], 'user/' . $data['uid']),
+            ));
+          }
+          backdrop_set_message(t('These unblocked users match the regexes:') . theme('item_list', array('items' => $items)), 'info');
+        }
+        else {
+          backdrop_set_message(t('There are no unblocked users that match the regexes.'), 'info');
+        }
+      }
+      else {
+        backdrop_set_message(t('There are no regexes.'), 'warning');
+      }
+      break;
+
+    case 'save-settings':
+      system_settings_form_submit($form, $form_state);
+      break;
+  }
+}
+
+/**
+ * Implements hook_form_form_id_form_alter().
+ */
+function email_registration_form_user_register_form_alter(&$form, &$form_state, $form_id) {
+  $form['#validate'][] = 'email_registration_user_register_validate';
+}
+
+/**
+ * Validation handler. Checks if the email address matches any of a list of regexes.
+ */
+function email_registration_user_register_validate(&$form, &$form_state) {
+  $config = config('email_registration.settings');
+
+  // Ignore validation if mail already has an error.
+  $errors = form_get_errors();
+  if (!empty($errors['mail'])) {
+    return;
+  }
+  $mail = trim($form_state['values']['mail']);
+  $address_list = array_map('trim', explode("\n", $config->get('address_list')));
+  $match = FALSE;
+
+  // Only attempt to validate if we have a list of address regexes.
+  if (!empty($address_list)) {
+    foreach ($address_list as $listed_address) {
+      $match = preg_match('/' . $listed_address . '/i', $mail);
+      if ($match) {
+        break;
+      }
+    }
+    switch ($config->get('method')) {
+      // Allow only matching addresses to register.
+      case 0:
+        if (!$match) {
+          form_set_error('account', $config->get('message'));
+        }
+        break;
+
+      // Prevent matching addresses from registering.
+      case 1:
+        if ($match) {
+          form_set_error('account', $config->get('message'));
+        }
+        break;
+    }
+  }
+}

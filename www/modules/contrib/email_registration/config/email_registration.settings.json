@@ -1,0 +1,7 @@
+{
+    "_module": "email_registration",
+    "_config_name": "email_registration.settings",
+    "method": "1",
+    "address_list": "",
+    "message": "This email address is not allowed to register."
+}

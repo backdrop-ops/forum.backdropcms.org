@@ -1,0 +1,95 @@
+<?php
+/**
+ * @file
+ * Tests for the Email Registration Module
+ */
+class EmailRegistrationTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp(array('email_registration'));
+    config_set('system.core', 'user_register', USER_REGISTER_VISITORS);
+    config_set('system.core', 'user_email_verification', TRUE);
+    config_set('email_registration.settings', 'address_list', '^[a-zA-Z]{4}\d*@mydomain\.com$');
+  }
+
+  public function testAllowMatch() {
+    config_set('email_registration.settings', 'method', EMAIL_REGISTRATION_ALLOW);
+    config_set('email_registration.settings', 'address_list', '^[a-zA-Z]{4}\d*@mydomain\.com$');
+    // Get the user data for registration.
+    $edit = array(
+      'name' => $this->randomName(),
+      'mail' => 'boom123456@mydomain.com',
+    );
+    // Attempt to register a user with a whitelist email.
+    $this->backdropPost('user/register', $edit, t('Create new account'));
+    $this->assertText(t('A welcome message'), t('User registered successfully.'));
+  }
+
+  public function testAllowEmptyPatternMatch() {
+    config_set('email_registration.settings', 'method', EMAIL_REGISTRATION_ALLOW);
+    config_set('email_registration.settings', 'address_list', '');
+
+    // Get the user data for registration.
+    $edit = array(
+      'name' => $this->randomName(),
+      'mail' => $this->randomName() . '@example.com',
+    );
+    // Attempt to register a user with a whitelist email.
+    $this->backdropPost('user/register', $edit, t('Create new account'));
+    $this->assertText(t('A welcome message'), t('User registered successfully.'));
+  }
+
+  public function testDenyNoMatch() {
+    config_set('email_registration.settings', 'address_list', '^[a-zA-Z]{4}\d*@mydomain\.com$');
+    config_set('email_registration.settings', 'method', EMAIL_REGISTRATION_ALLOW);
+    // Get the user data for registration.
+    $edit = array(
+      'name' => $this->randomName(),
+      'mail' => $this->randomName() . '@otherexample.com',
+    );
+    // Attempt to register a user with a non whitelist email.
+    $this->backdropPost('user/register', $edit, t('Create new account'));
+    $this->assertText(t('This email address is not allowed to register.'), t('User was successfully denied registration.'));
+  }
+
+  public function testDenyMatch() {
+    config_set('email_registration.settings', 'address_list', '^[a-zA-Z]{4}\d*@mydomain\.com$');
+    config_set('email_registration.settings', 'method', EMAIL_REGISTRATION_DENY);
+    // Get the user data for registration.
+    $edit = array(
+      'name' => $this->randomName(),
+      'mail' => 'foop9876@mydomain.com',
+    );
+    // Attempt to register a user with a blacklist email.
+    $this->backdropPost('user/register', $edit, t('Create new account'));
+    $this->assertText(t('This email address is not allowed to register.'), t('User was successfully denied registration.'));
+  }
+
+  public function testDenyCustomMessage() {
+    config_set('email_registration.settings', 'address_list', '^[a-zA-Z]{4}\d*@mydomain\.com$');
+    config_set('email_registration.settings', 'method', EMAIL_REGISTRATION_DENY);
+    config_set('email_registration.settings', 'message', 'foo bar baz');
+    // Get the user data for registration.
+    $edit = array(
+      'name' => $this->randomName(),
+      'mail' => 'poof5555@mydomain.com',
+    );
+    // Attempt to register a user with a blacklist email.
+    $this->backdropPost('user/register', $edit, t('Create new account'));
+    $this->assertText(t('foo bar baz'), t('Custom denial message was shown.'));
+  }
+
+
+  public function testAllowNoMatch() {
+    config_set('email_registration.settings', 'address_list', '^[a-zA-Z]{4}\d*@mydomain\.com$');
+    config_set('email_registration.settings', 'method', EMAIL_REGISTRATION_DENY);
+    // Get the user data for registration.
+    $edit = array(
+      'name' => $this->randomName(),
+      'mail' => $this->randomName() . '@otherexample.com',
+    );
+    // Attempt to register a user with a non blacklist email.
+    $this->backdropPost('user/register', $edit, t('Create new account'));
+    $this->assertText(t('A welcome message'), t('User registered successfully.'));
+  }
+}
