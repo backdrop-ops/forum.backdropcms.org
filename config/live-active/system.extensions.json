@@ -60,7 +60,7 @@
         "user": true,
         "views": true,
         "views_ui": true,
-        "domain_registration": true
+        "email_registration": true
     },
     "themes": {
         "borg": true,

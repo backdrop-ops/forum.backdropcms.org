@@ -175,7 +175,7 @@
         "use text format markdown",
         "administer comment settings",
         "administer turnstile",
-        "administer domain registration"
+        "administer email registration"
     ],
     "description": ""
 }

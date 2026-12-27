@@ -1,7 +1,0 @@
-{
-    "_config_name": "domain_registration.settings",
-    "_module": "domain_registration",
-    "method": "1",
-    "domain_list": "proton.me",
-    "message": "This email address is not allowed to register."
-}
