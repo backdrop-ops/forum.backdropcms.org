@@ -59,14 +59,14 @@ function email_registration_admin_form($form, &$form_state) {
     '#required' => TRUE,
     '#options' => $options,
     '#title' => t('Restriction Type'),
-    '#default_value' => $config->get('method'),
+    '#default_value' => $form_state['values']['method'] ?? $config->get('method'),
     '#description' => t('Choose how the email address regex list operates. Only allow matching email addresses to register, or prevent matching email addresses from registering.'),
   );
   $form['address_list'] = array(
     '#type' => 'textarea',
     '#required' => FALSE,
     '#title' => t('Email addresses'),
-    '#default_value' => $config->get('address_list'),
+    '#default_value' => $form_state['values']['address_list'] ?? $config->get('address_list'),
     '#description' => t('Enter email addresses as regexes to restrict registration, one entry per line. Example: ^[a-zA-Z]{4}\d*@mydomain\.com$ matches "four letters followed by any number of digits followed by @mydomain.com".'),
   );
   $form[] = array(
@@ -90,7 +90,7 @@ function email_registration_admin_form($form, &$form_state) {
     '#title' => t('Error message'),
     '#maxlength' => 512,
     '#size' => 120,
-    '#default_value' => $config->get('message'),
+    '#default_value' => $form_state['values']['message'] ?? $config->get('message'),
     '#description' => t('Error message to display if the email address does not validate.'),
   );
 
@@ -138,6 +138,7 @@ function email_registration_admin_form($form, &$form_state) {
       else {
         backdrop_set_message(t('There are no regexes.'), 'warning');
       }
+      $form_state['rebuild'] = TRUE;
       break;
 
     case 'list-unblocked':
@@ -165,6 +166,7 @@ function email_registration_admin_form($form, &$form_state) {
       else {
         backdrop_set_message(t('There are no regexes.'), 'warning');
       }
+      $form_state['rebuild'] = TRUE;
       break;
 
     case 'save-settings':
