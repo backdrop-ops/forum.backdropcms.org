@@ -69,16 +69,24 @@ function email_registration_admin_form($form, &$form_state) {
     '#default_value' => $form_state['values']['address_list'] ?? $config->get('address_list'),
     '#description' => t('Enter email addresses as regexes to restrict registration, one entry per line. Example: ^[a-zA-Z]{4}\d*@mydomain\.com$ matches "four letters followed by any number of digits followed by @mydomain.com".'),
   );
-  $form[] = array(
+  $form['check'] = array(
+    '#type' => 'fieldset',
+    '#states' => array(
+      'visible' => array(
+        ':input[name="method"]' => array('value' => EMAIL_REGISTRATION_DENY),
+      ),
+    ),
+  );
+  $form['check'][] = array(
     '#type' => 'help',
     '#markup' => t('Use these buttons to check if the list of regexes matches any currently unblocked users and/or to see the specific matching users.'),
   );
-  $form['check_unblocked'] = array(
+  $form['check']['check_unblocked'] = array(
     '#type' => 'submit',
     '#value' => t('Check unblocked'),
     '#id' => 'check-unblocked',
   );
-  $form['list_unblocked'] = array(
+  $form['check']['list_unblocked'] = array(
     '#type' => 'submit',
     '#value' => t('List unblocked'),
     '#id' => 'list-unblocked',
@@ -92,6 +100,13 @@ function email_registration_admin_form($form, &$form_state) {
     '#size' => 120,
     '#default_value' => $form_state['values']['message'] ?? $config->get('message'),
     '#description' => t('Error message to display if the email address does not validate.'),
+  );
+
+  $form['logging'] = array(
+    '#type' => 'checkbox',
+    '#title' => t('Logging'),
+    '#description' => t('Log blocked registration attempts to watchdog.'),
+    '#default_value' => $form_state['values']['logging'] ?? $config->get('logging'),
   );
 
   $form['actions'] = array(
@@ -128,10 +143,10 @@ function email_registration_admin_form($form, &$form_state) {
             AND mail REGEXP :pattern', array(':pattern' => $pattern))
             ->fetchField();
           if ($count) {
-            backdrop_set_message(format_plural($count, 'One unblocked user matches @pattern.', '@count unblocked users match @pattern.', array('@pattern' => $pattern)), 'info');
+            backdrop_set_message(format_plural($count, 'One unblocked user matches %pattern.', '@count unblocked users match %pattern.', array('%pattern' => $pattern)), 'info');
           }
           else {
-            backdrop_set_message(t('There are no unblocked users that match @pattern.', array('@pattern' => $pattern)), 'info');
+            backdrop_set_message(t('There are no unblocked users that match %attern.', array('%pattern' => $pattern)), 'info');
           }
         }
       }
@@ -152,9 +167,10 @@ function email_registration_admin_form($form, &$form_state) {
         if (!empty($matches)) {
           $items = array();
           foreach ($matches as $data) {
-            $items[] = t('@mail (!name_link)', array(
+            $items[] = t('@mail (!name_link) [!edit_link]', array(
               '@mail' => $data['mail'],
               '!name_link' => l($data['name'], 'user/' . $data['uid']),
+              '!edit_link' => l('edit', 'user/' . $data['uid'] . '/edit'),
             ));
           }
           backdrop_set_message(t('These unblocked users match the regexes:') . theme('item_list', array('items' => $items)), 'info');
@@ -210,6 +226,7 @@ function email_registration_user_register_validate(&$form, &$form_state) {
       case 0:
         if (!$match) {
           form_set_error('account', $config->get('message'));
+          watchdog('email_registration', '@mail blocked from registering; it did not match any of the allowed regexes.', array('@mail' => $mail));
         }
         break;
 
@@ -217,6 +234,7 @@ function email_registration_user_register_validate(&$form, &$form_state) {
       case 1:
         if ($match) {
           form_set_error('account', $config->get('message'));
+          watchdog('email_registration', '@mail was blocked from registering; it matched %pattern.', array('@mail' => $mail, '%pattern' => $listed_address));
         }
         break;
     }

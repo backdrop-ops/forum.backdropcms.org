@@ -13,6 +13,10 @@ Installation
 - Visit the configuration page under Administration > Configuration > User Accounts >
   Email Registration (admin/config/user_accounts/email_registration) and enter the required information.
 
+You can choose to either only allow email addresses that match one of a list of regexes, or block email addresses that match one of the regexes.
+
+You can also choose to log blocking to watchdog as a way of monitoring failed attempts.
+
 
 Issues
 ------
