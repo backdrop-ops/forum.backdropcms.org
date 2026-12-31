@@ -226,7 +226,9 @@ function email_registration_user_register_validate(&$form, &$form_state) {
       case 0:
         if (!$match) {
           form_set_error('account', $config->get('message'));
-          watchdog('email_registration', '@mail blocked from registering; it did not match any of the allowed regexes.', array('@mail' => $mail));
+          if (config_get('email_registration.settings', 'logging')) {
+            watchdog('email_registration', '@mail blocked from registering; it did not match any of the allowed regexes.', array('@mail' => $mail));
+          }
         }
         break;
 
@@ -234,7 +236,12 @@ function email_registration_user_register_validate(&$form, &$form_state) {
       case 1:
         if ($match) {
           form_set_error('account', $config->get('message'));
-          watchdog('email_registration', '@mail was blocked from registering; it matched %pattern.', array('@mail' => $mail, '%pattern' => $listed_address));
+          if (config_get('email_registration.settings', 'logging')) {
+            watchdog('email_registration', '@mail was blocked from registering; it matched %pattern.', array(
+              '@mail' => $mail,
+              '%pattern' => $listed_address,
+            ));
+          }
         }
         break;
     }
