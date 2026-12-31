@@ -3,5 +3,6 @@
     "_module": "email_registration",
     "method": "1",
     "address_list": "^[a-z]\\.[a-z]*\\d*@proton\\.me$\r\n^[a-z]\\.[a-z]*\\d{2,3}\\+forum\\d+@proton\\.me$",
-    "message": "This email address is not allowed to register."
+    "message": "This email address is not allowed to register.",
+    "logging": 1
 }
